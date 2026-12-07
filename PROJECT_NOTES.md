@@ -18,7 +18,7 @@
 - `app/src/main/java/com/father/upisoundbox/voice/HindiVoiceAnnouncer.kt` — Prefers `com.google.android.tts` (`hi-IN`), falls back to Hinglish (`en-IN`) if `hi-IN` is missing, supports `AUTO` / `HINGLISH` / `ENGLISH` modes, speed presets, and max-volume boost.
 - `app/src/main/java/com/father/upisoundbox/service/PaymentNotificationListenerService.kt` — Listens to GPay notifications, deduplicates, saves, and speaks.
 - `app/src/main/java/com/father/upisoundbox/service/SmsCreditReceiver.kt` — Listens to `SMS_RECEIVED`, parses bank credit SMS when backup is enabled, deduplicates, saves, and speaks.
-- `app/src/main/java/com/father/upisoundbox/ui/MainActivity.kt` — Clean Hero Soundbox UI (ON/OFF, Last Payment + Replay, Today's Total + Count, Recent Payments) with collapsible Settings (Bell, Speak Name, Language Switch, Speed, Test `₹2 / ₹50 / ₹500`).
+- `app/src/main/java/com/father/upisoundbox/ui/MainActivity.kt` — Clean Hero Soundbox UI (ON/OFF, Last Payment + Replay, Today's Total + Count, Recent Payments) with collapsible Settings (Bell, Speak Name, Language Switch, Speed).
 
 ## Voice Format (Amount-First)
 - Hindi (`hi-IN`): `"<amount> रुपये प्राप्त हुए"` / `"<amount> रुपये प्राप्त हुए, <sender> से"`

@@ -340,39 +340,6 @@ fun SoundboxHomeScreen() {
                                 }
                             }
 
-                            HorizontalDivider()
-
-                            // Test Sound Buttons (kept inside Settings)
-                            Text(
-                                text = "आवाज़ जांचें (Test Sound)",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF333333)
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(
-                                    2.0 to "Amit",
-                                    50.0 to "Suresh",
-                                    500.0 to "Rahul Sharma"
-                                ).forEach { (amt, sender) ->
-                                    Button(
-                                        onClick = { announcer.announcePayment(amt, sender, state) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = "₹${amt.toInt()}",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-
                             if (!announcer.isHindiVoiceInstalled()) {
                                 TextButton(
                                     onClick = {
