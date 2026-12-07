@@ -13,6 +13,7 @@ enum class PaymentSource(val labelHindi: String) {
  */
 enum class VoiceLanguageMode(val label: String) {
     AUTO("हिंदी (Auto)"),
+    HINDI("हिंदी"),
     HINGLISH("Hinglish"),
     ENGLISH("English (IN)")
 }
