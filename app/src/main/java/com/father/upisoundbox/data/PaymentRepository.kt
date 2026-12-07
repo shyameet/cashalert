@@ -41,6 +41,30 @@ class PaymentRepository private constructor(context: Context) {
     }
 
     @Synchronized
+    fun setBellChimeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BELL_CHIME_ENABLED, enabled).apply()
+        refresh()
+    }
+
+    @Synchronized
+    fun setSpeakNameEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SPEAK_NAME_ENABLED, enabled).apply()
+        refresh()
+    }
+
+    @Synchronized
+    fun setVoiceMode(mode: VoiceLanguageMode) {
+        prefs.edit().putString(KEY_VOICE_MODE, mode.name).apply()
+        refresh()
+    }
+
+    @Synchronized
+    fun setVoiceSpeed(speed: VoiceSpeed) {
+        prefs.edit().putString(KEY_VOICE_SPEED, speed.name).apply()
+        refresh()
+    }
+
+    @Synchronized
     fun recordPayment(payment: ParsedPayment, nowMillis: Long = System.currentTimeMillis()) {
         val todayKey = currentDateKey(nowMillis)
         val savedDate = prefs.getString(KEY_TOTAL_DATE, null)
@@ -49,8 +73,14 @@ class PaymentRepository private constructor(context: Context) {
         } else {
             0.0
         }
+        val currentCount = if (savedDate == todayKey) {
+            prefs.getInt(KEY_TODAY_COUNT, 0)
+        } else {
+            0
+        }
 
         val updatedTotal = currentTotal + payment.amount
+        val updatedCount = currentCount + 1
         val history = loadHistory().toMutableList()
         history.add(
             0,
@@ -67,6 +97,7 @@ class PaymentRepository private constructor(context: Context) {
         prefs.edit()
             .putString(KEY_TOTAL_DATE, todayKey)
             .putFloat(KEY_TODAY_TOTAL, updatedTotal.toFloat())
+            .putInt(KEY_TODAY_COUNT, updatedCount)
             .putString(KEY_HISTORY_JSON, serializeHistory(trimmedHistory))
             .apply()
 
@@ -78,6 +109,7 @@ class PaymentRepository private constructor(context: Context) {
         prefs.edit()
             .putString(KEY_TOTAL_DATE, currentDateKey(System.currentTimeMillis()))
             .putFloat(KEY_TODAY_TOTAL, 0f)
+            .putInt(KEY_TODAY_COUNT, 0)
             .putString(KEY_HISTORY_JSON, "[]")
             .apply()
         refresh()
@@ -97,12 +129,30 @@ class PaymentRepository private constructor(context: Context) {
         } else {
             0.0
         }
+        val todayCount = if (savedDate == todayKey) {
+            prefs.getInt(KEY_TODAY_COUNT, 0)
+        } else {
+            0
+        }
+
+        val voiceModeName = prefs.getString(KEY_VOICE_MODE, VoiceLanguageMode.AUTO.name)
+        val voiceMode = runCatching { VoiceLanguageMode.valueOf(voiceModeName ?: "") }
+            .getOrDefault(VoiceLanguageMode.AUTO)
+
+        val voiceSpeedName = prefs.getString(KEY_VOICE_SPEED, VoiceSpeed.NORMAL.name)
+        val voiceSpeed = runCatching { VoiceSpeed.valueOf(voiceSpeedName ?: "") }
+            .getOrDefault(VoiceSpeed.NORMAL)
 
         return SoundboxUiState(
             isSoundboxEnabled = prefs.getBoolean(KEY_SOUNDBOX_ENABLED, true),
             isSmsBackupEnabled = prefs.getBoolean(KEY_SMS_BACKUP_ENABLED, true),
             isMaxVolumeEnabled = prefs.getBoolean(KEY_MAX_VOLUME_ENABLED, true),
+            isBellChimeEnabled = prefs.getBoolean(KEY_BELL_CHIME_ENABLED, true),
+            isSpeakNameEnabled = prefs.getBoolean(KEY_SPEAK_NAME_ENABLED, true),
+            voiceMode = voiceMode,
+            voiceSpeed = voiceSpeed,
             todayTotal = todayTotal,
+            todayCount = todayCount,
             recentPayments = loadHistory()
         )
     }
@@ -158,8 +208,13 @@ class PaymentRepository private constructor(context: Context) {
         private const val KEY_SOUNDBOX_ENABLED = "soundbox_enabled"
         private const val KEY_SMS_BACKUP_ENABLED = "sms_backup_enabled"
         private const val KEY_MAX_VOLUME_ENABLED = "max_volume_enabled"
+        private const val KEY_BELL_CHIME_ENABLED = "bell_chime_enabled"
+        private const val KEY_SPEAK_NAME_ENABLED = "speak_name_enabled"
+        private const val KEY_VOICE_MODE = "voice_mode"
+        private const val KEY_VOICE_SPEED = "voice_speed"
         private const val KEY_TOTAL_DATE = "today_total_date"
         private const val KEY_TODAY_TOTAL = "today_total"
+        private const val KEY_TODAY_COUNT = "today_count"
         private const val KEY_HISTORY_JSON = "payment_history_json"
         private const val MAX_HISTORY_ITEMS = 50
 

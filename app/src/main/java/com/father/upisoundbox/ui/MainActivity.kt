@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,18 +28,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -53,6 +58,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +72,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.father.upisoundbox.data.PaymentRecord
 import com.father.upisoundbox.data.PaymentRepository
 import com.father.upisoundbox.data.PaymentSource
+import com.father.upisoundbox.data.VoiceLanguageMode
+import com.father.upisoundbox.data.VoiceSpeed
 import com.father.upisoundbox.service.PaymentNotificationListenerService
 import com.father.upisoundbox.voice.HindiVoiceAnnouncer
 import java.text.NumberFormat
@@ -76,7 +85,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Warm up Hindi TTS immediately
         HindiVoiceAnnouncer.getInstance(this)
 
         setContent {
@@ -95,11 +103,11 @@ fun SoundboxHomeScreen() {
     val announcer = remember { HindiVoiceAnnouncer.getInstance(context) }
     val state by repository.uiState.collectAsState()
 
+    var showSettings by remember { mutableStateOf(false) }
     var hasNotificationAccess by remember { mutableStateOf(isNotificationListenerEnabled(context)) }
     var hasSmsPermission by remember { mutableStateOf(hasSmsPermissions(context)) }
     var isBatteryUnrestricted by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
 
-    // Re-check permissions whenever user returns from Android Settings
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -119,126 +127,55 @@ fun SoundboxHomeScreen() {
     }
 
     Scaffold(
-        containerColor = Color(0xFFF4F6F9)
+        containerColor = Color(0xFFF3F5F8)
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // App Header
+            // Top Bar: App Name + Settings Toggle
             item {
-                Text(
-                    text = "कैश अलर्ट (साउंडबॉक्स)",
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1A237E)
-                )
-            }
-
-            // Big ON / OFF Card
-            item {
-                val activeGreen = Color(0xFF1B8E3E)
-                val inactiveGrey = Color(0xFF616161)
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (state.isSoundboxEnabled) activeGreen else inactiveGrey
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (state.isSoundboxEnabled) "साउंडबॉक्स चालू है" else "साउंडबॉक्स बंद है",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (state.isSoundboxEnabled) {
-                                    "GPay पेमेंट आने पर आवाज़ बोलेगी"
-                                } else {
-                                    "आवाज़ बंद है - चालू करने के लिए बटन दबाएं"
-                                },
-                                fontSize = 14.sp,
-                                color = Color.White.copy(alpha = 0.9f)
-                            )
-                        }
-                        Switch(
-                            checked = state.isSoundboxEnabled,
-                            onCheckedChange = { repository.setSoundboxEnabled(it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = activeGreen,
-                                checkedTrackColor = Color.White
-                            )
-                        )
-                    }
-                }
-            }
-
-            // Today's Total + Test Sound
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp)
-                    ) {
+                    Column {
                         Text(
-                            text = "आज की कुल कमाई",
-                            fontSize = 16.sp,
-                            color = Color(0xFF555555)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = formatRupees(state.todayTotal),
-                            fontSize = 36.sp,
+                            text = "कैश अलर्ट",
+                            fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF111111)
+                            color = Color(0xFF1A237E)
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { announcer.speakTest(state.isMaxVolumeEnabled) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF1565C0)
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.VolumeUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "आवाज़ जांचें (Test Sound)",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        Text(
+                            text = "साउंडबॉक्स • GPay + बैंक SMS",
+                            fontSize = 13.sp,
+                            color = Color(0xFF5C6BC0)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showSettings = !showSettings },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "सेटिंग्स",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (showSettings) "बंद करें" else "सेटिंग्स",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
 
-            // Missing Permissions Setup Cards (only shown when needed)
+            // Missing Permissions Warning Cards (only shown when needed)
             if (!hasNotificationAccess) {
                 item {
                     SetupWarningCard(
@@ -286,40 +223,336 @@ fun SoundboxHomeScreen() {
                 }
             }
 
-            // Simple Toggles Card
+            // Collapsible Settings Panel (includes Language Switch & Test Buttons)
+            item {
+                AnimatedVisibility(visible = showSettings) {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "आवाज़ और साउंडबॉक्स सेटिंग्स",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1A237E)
+                            )
+
+                            SettingToggleRow(
+                                title = "शुरुआती घंटी (Bell Chime)",
+                                subtitle = "आवाज़ से पहले साउंडबॉक्स की घंटी बजे",
+                                checked = state.isBellChimeEnabled,
+                                onCheckedChange = { repository.setBellChimeEnabled(it) }
+                            )
+
+                            SettingToggleRow(
+                                title = "ग्राहक का नाम बोलें",
+                                subtitle = "बंद रखने पर सिर्फ रुपये की आवाज़ बोलेगी",
+                                checked = state.isSpeakNameEnabled,
+                                onCheckedChange = { repository.setSpeakNameEnabled(it) }
+                            )
+
+                            SettingToggleRow(
+                                title = "बैंक SMS बैकअप",
+                                subtitle = "बैंक के क्रेडिट SMS से भी आवाज़ बोले",
+                                checked = state.isSmsBackupEnabled,
+                                onCheckedChange = { repository.setSmsBackupEnabled(it) }
+                            )
+
+                            SettingToggleRow(
+                                title = "पूरी तेज़ आवाज़ (Max Volume)",
+                                subtitle = "पेमेंट आने पर आवाज़ अपने आप तेज़ हो",
+                                checked = state.isMaxVolumeEnabled,
+                                onCheckedChange = { repository.setMaxVolumeEnabled(it) }
+                            )
+
+                            HorizontalDivider()
+
+                            // Language Switch (Hindi / Hinglish / English)
+                            Text(
+                                text = "आवाज़ की भाषा (Hindi / English)",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF333333)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    VoiceLanguageMode.AUTO,
+                                    VoiceLanguageMode.HINGLISH,
+                                    VoiceLanguageMode.ENGLISH
+                                ).forEach { mode ->
+                                    val selected = state.voiceMode == mode
+                                    Button(
+                                        onClick = { repository.setVoiceMode(mode) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (selected) Color(0xFF1B8E3E) else Color(0xFFE8ECF2),
+                                            contentColor = if (selected) Color.White else Color(0xFF222222)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = mode.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Speed Switch
+                            Text(
+                                text = "आवाज़ की गति (Speed)",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF333333)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                VoiceSpeed.entries.forEach { speed ->
+                                    val selected = state.voiceSpeed == speed
+                                    Button(
+                                        onClick = { repository.setVoiceSpeed(speed) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (selected) Color(0xFF1565C0) else Color(0xFFE8ECF2),
+                                            contentColor = if (selected) Color.White else Color(0xFF222222)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = speed.label,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider()
+
+                            // Test Sound Buttons (kept inside Settings)
+                            Text(
+                                text = "आवाज़ जांचें (Test Sound)",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF333333)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    2.0 to "Amit",
+                                    50.0 to "Suresh",
+                                    500.0 to "Rahul Sharma"
+                                ).forEach { (amt, sender) ->
+                                    Button(
+                                        onClick = { announcer.announcePayment(amt, sender, state) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = "₹${amt.toInt()}",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (!announcer.isHindiVoiceInstalled()) {
+                                TextButton(
+                                    onClick = {
+                                        context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Google हिंदी आवाज़ डाउनलोड करने के लिए यहाँ दबाएं",
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF1565C0)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Hero Soundbox Card (ON/OFF + Last Payment + Replay)
+            item {
+                val activeBrush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF166534), Color(0xFF15803D))
+                )
+                val inactiveBrush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF4B5563), Color(0xFF374151))
+                )
+                val lastPayment = state.recentPayments.firstOrNull()
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (state.isSoundboxEnabled) activeBrush else inactiveBrush)
+                        .padding(20.dp)
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (state.isSoundboxEnabled) Color(0xFF6EE7B7) else Color(0xFF9CA3AF)
+                                        )
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = if (state.isSoundboxEnabled) "साउंडबॉक्स चालू है" else "साउंडबॉक्स बंद है",
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = if (state.isSoundboxEnabled) {
+                                            "पेमेंट आने पर तुरंत आवाज़ बोलेगी"
+                                        } else {
+                                            "आवाज़ बंद है - चालू करने के लिए दबाएं"
+                                        },
+                                        fontSize = 13.sp,
+                                        color = Color.White.copy(alpha = 0.9f)
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = state.isSoundboxEnabled,
+                                onCheckedChange = { repository.setSoundboxEnabled(it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color(0xFF166534),
+                                    checkedTrackColor = Color.White
+                                )
+                            )
+                        }
+
+                        if (lastPayment != null) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "आखिरी पेमेंट",
+                                        fontSize = 12.sp,
+                                        color = Color.White.copy(alpha = 0.85f)
+                                    )
+                                    Text(
+                                        text = formatRupees(lastPayment.amount),
+                                        fontSize = 36.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = lastPayment.sender?.let { "$it से" } ?: lastPayment.source.labelHindi,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.White.copy(alpha = 0.95f)
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        announcer.announcePayment(
+                                            amount = lastPayment.amount,
+                                            sender = lastPayment.sender,
+                                            state = state
+                                        )
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.White.copy(alpha = 0.22f),
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.VolumeUp,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("फिर सुनें", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Today's Summary Card
             item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        SettingToggleRow(
-                            title = "बैंक SMS बैकअप",
-                            subtitle = "बैंक के क्रेडिट SMS से भी आवाज़ बोले",
-                            checked = state.isSmsBackupEnabled,
-                            onCheckedChange = { repository.setSmsBackupEnabled(it) }
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        SettingToggleRow(
-                            title = "पूरी तेज़ आवाज़ (Max Volume)",
-                            subtitle = "पेमेंट आने पर आवाज़ अपने आप तेज़ हो",
-                            checked = state.isMaxVolumeEnabled,
-                            onCheckedChange = { repository.setMaxVolumeEnabled(it) }
-                        )
-                        if (!announcer.isHindiVoiceInstalled()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            TextButton(
-                                onClick = {
-                                    context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
-                                }
-                            ) {
-                                Text(
-                                    text = "हिंदी आवाज़ डाउनलोड करने के लिए यहाँ दबाएं",
-                                    fontSize = 14.sp,
-                                    color = Color(0xFF1565C0)
-                                )
-                            }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = "आज की कुल कमाई",
+                                fontSize = 15.sp,
+                                color = Color(0xFF555555)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = formatRupees(state.todayTotal),
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF111111)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "${state.todayCount} पेमेंट",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1B8E3E)
+                            )
+                            Text(
+                                text = "आज के लेन-देन",
+                                fontSize = 12.sp,
+                                color = Color(0xFF666666)
+                            )
                         }
                     }
                 }
@@ -444,13 +677,13 @@ private fun SettingToggleRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF222222)
             )
             Text(
                 text = subtitle,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 color = Color(0xFF666666)
             )
         }

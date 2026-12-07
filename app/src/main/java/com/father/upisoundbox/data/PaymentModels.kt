@@ -9,6 +9,24 @@ enum class PaymentSource(val labelHindi: String) {
 }
 
 /**
+ * Voice announcement language mode.
+ */
+enum class VoiceLanguageMode(val label: String) {
+    AUTO("हिंदी (Auto)"),
+    HINGLISH("Hinglish"),
+    ENGLISH("English (IN)")
+}
+
+/**
+ * Voice speaking speed presets.
+ */
+enum class VoiceSpeed(val label: String, val rate: Float) {
+    SLOW("धीमी", 0.78f),
+    NORMAL("सामान्य", 0.88f),
+    FAST("तेज़", 1.0f)
+}
+
+/**
  * Result of parsing a notification or bank SMS.
  */
 data class ParsedPayment(
@@ -36,6 +54,11 @@ data class SoundboxUiState(
     val isSoundboxEnabled: Boolean = true,
     val isSmsBackupEnabled: Boolean = true,
     val isMaxVolumeEnabled: Boolean = true,
+    val isBellChimeEnabled: Boolean = true,
+    val isSpeakNameEnabled: Boolean = true,
+    val voiceMode: VoiceLanguageMode = VoiceLanguageMode.AUTO,
+    val voiceSpeed: VoiceSpeed = VoiceSpeed.NORMAL,
     val todayTotal: Double = 0.0,
+    val todayCount: Int = 0,
     val recentPayments: List<PaymentRecord> = emptyList()
 )

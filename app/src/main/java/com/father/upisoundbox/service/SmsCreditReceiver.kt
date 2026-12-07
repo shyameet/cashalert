@@ -25,7 +25,6 @@ class SmsCreditReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return
 
-        // Concatenate multi-part SMS into a single body
         val fullBody = messages.joinToString(separator = "") { it.messageBody.orEmpty() }
         val parsed = PaymentParser.parseBankCreditSms(fullBody) ?: return
 
@@ -35,7 +34,7 @@ class SmsCreditReceiver : BroadcastReceiver() {
         HindiVoiceAnnouncer.getInstance(context).announcePayment(
             amount = parsed.amount,
             sender = parsed.sender,
-            boostVolume = state.isMaxVolumeEnabled
+            state = state
         )
     }
 }

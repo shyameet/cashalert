@@ -1,31 +1,26 @@
 # UPI SoundBox Hindi (GPay + Bank SMS) — Project Context
 
-> **Purpose:** Ultra-simple, ad-free Android UPI Soundbox app designed for the user's father. Announces incoming GPay payments (and Bank Credit SMS as backup) in **Indian Hindi (`hi-IN`)**.
+> **Purpose:** Ultra-simple, ad-free Android UPI Soundbox app designed for the user's father. Announces incoming GPay payments (and Bank Credit SMS as backup) with a Cashbox Bell chime + Indian Hindi (`hi-IN`), Hinglish, or Indian English voice.
 
 ## Tech Stack
 - **Language:** Native Kotlin (Android)
-- **UI:** Jetpack Compose (Material 3) — single-screen, large text, high-contrast Hindi UI
+- **UI:** Jetpack Compose (Material 3) — clean Hero Soundbox Card + collapsible Settings drawer
 - **Min SDK:** 26 (Android 8.0) | **Target SDK:** 35 (Android 15)
-- **Build:** Gradle Kotlin DSL + GitHub Actions (`.github/workflows/build-apk.yml`) for cloud `.apk` builds
+- **Build:** Gradle Kotlin DSL + GitHub Actions (`.github/workflows/build-apk.yml`)
 
 ## Architecture & Key Files
 - `app/src/main/AndroidManifest.xml` — Permissions (`BIND_NOTIFICATION_LISTENER_SERVICE`, `RECEIVE_SMS`, `READ_SMS`, `POST_NOTIFICATIONS`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `WAKE_LOCK`) and service/receiver registrations.
-- `app/src/main/java/com/father/upisoundbox/data/PaymentModels.kt` — `PaymentRecord`, `PaymentSource` (`GPAY`, `BANK_SMS`), `ParsedPayment`.
-- `app/src/main/java/com/father/upisoundbox/data/PaymentRepository.kt` — `SharedPreferences` persistence for settings (`isSoundboxEnabled`, `isSmsBackupEnabled`, `isMaxVolumeEnabled`), daily total, and recent payment history; notifies UI via `StateFlow`.
-- `app/src/main/java/com/father/upisoundbox/parser/PaymentParser.kt` — Regex parsers for:
-  - GPay (`com.google.android.apps.nbu.paisa.user`) credit notifications (ignores outgoing payments).
-  - Indian Bank Credit SMS messages (ignores debits, OTPs, promos).
-- `app/src/main/java/com/father/upisoundbox/parser/PaymentDeduplicator.kt` — Prevents double announcement if GPay notification and Bank SMS arrive within 45 seconds for the same amount.
-- `app/src/main/java/com/father/upisoundbox/voice/HindiVoiceAnnouncer.kt` — Singleton `TextToSpeech` manager (`Locale("hi", "IN")` with `en-IN` fallback), audio focus + optional max-volume boost on `STREAM_MUSIC` (works with phone speaker & Bluetooth).
+- `app/src/main/java/com/father/upisoundbox/data/PaymentModels.kt` — `PaymentRecord`, `PaymentSource`, `VoiceLanguageMode` (`AUTO`, `HINGLISH`, `ENGLISH`), `VoiceSpeed` (`SLOW`, `NORMAL`, `FAST`), `SoundboxUiState`.
+- `app/src/main/java/com/father/upisoundbox/data/PaymentRepository.kt` — `SharedPreferences` persistence for settings, daily total & count, and recent payment history; notifies UI via `StateFlow`.
+- `app/src/main/java/com/father/upisoundbox/parser/PaymentParser.kt` — Regex parsers for GPay (`com.google.android.apps.nbu.paisa.user`) and Indian Bank Credit SMS; cleans `@upi` handles and converts `ALL CAPS` names to Title Case.
+- `app/src/main/java/com/father/upisoundbox/parser/PaymentDeduplicator.kt` — Prevents double announcement within 45 seconds for the same amount.
+- `app/src/main/java/com/father/upisoundbox/voice/CashboxBellPlayer.kt` — Synthesizes and plays a two-tone metallic "Ding-Dong!" bell chime via `AudioTrack` before TTS starts.
+- `app/src/main/java/com/father/upisoundbox/voice/HindiVoiceAnnouncer.kt` — Prefers `com.google.android.tts` (`hi-IN`), falls back to Hinglish (`en-IN`) if `hi-IN` is missing, supports `AUTO` / `HINGLISH` / `ENGLISH` modes, speed presets, and max-volume boost.
 - `app/src/main/java/com/father/upisoundbox/service/PaymentNotificationListenerService.kt` — Listens to GPay notifications, deduplicates, saves, and speaks.
 - `app/src/main/java/com/father/upisoundbox/service/SmsCreditReceiver.kt` — Listens to `SMS_RECEIVED`, parses bank credit SMS when backup is enabled, deduplicates, saves, and speaks.
-- `app/src/main/java/com/father/upisoundbox/ui/MainActivity.kt` — Senior-friendly single-screen Hindi UI (Big ON/OFF toggle, Today's Total, Test Voice button, missing-permission setup cards, Recent Payments list).
+- `app/src/main/java/com/father/upisoundbox/ui/MainActivity.kt` — Clean Hero Soundbox UI (ON/OFF, Last Payment + Replay, Today's Total + Count, Recent Payments) with collapsible Settings (Bell, Speak Name, Language Switch, Speed, Test `₹2 / ₹50 / ₹500`).
 
-## Voice Format (Hindi)
-- With sender: `"<sender> से <amount> रुपये प्राप्त हुए"`
-- Without sender: `"<amount> रुपये प्राप्त हुए"`
-
-## Build Status / Notes
-- Local PC has Flutter/Node/Python, no JDK/Android SDK in PATH.
-- `.github/workflows/build-apk.yml` builds the debug APK automatically on push/manual trigger.
-- Unit tests cover `PaymentParserTest` and `PaymentDeduplicatorTest`.
+## Voice Format (Amount-First)
+- Hindi (`hi-IN`): `"<amount> रुपये प्राप्त हुए"` / `"<amount> रुपये प्राप्त हुए, <sender> से"`
+- Hinglish (`en-IN` fallback): `"<amount> rupay prapt huey"` / `"<amount> rupay prapt huey, <sender> say"`
+- English (`en-IN`): `"<amount> rupees received"` / `"<amount> rupees received from <sender>"`

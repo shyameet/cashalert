@@ -46,7 +46,7 @@ class PaymentParserTest {
         val result = PaymentParser.parseBankCreditSms(sms)
         assertNotNull(result)
         assertEquals(750.0, result!!.amount, 0.01)
-        assertEquals("RAHUL", result.sender)
+        assertEquals("Rahul", result.sender)
         assertEquals(PaymentSource.BANK_SMS, result.source)
     }
 

@@ -7,12 +7,14 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.father.upisoundbox.data.SoundboxUiState
+import com.father.upisoundbox.data.VoiceLanguageMode
 import java.util.Locale
 import java.util.UUID
 
 /**
- * Speaks incoming payment confirmations in Indian Hindi (hi-IN) using Android's TextToSpeech.
- * Thread-safe singleton that queues announcements while TTS is initializing.
+ * Speaks incoming payment confirmations in Indian Hindi (via Google TTS when available),
+ * Hinglish, or Indian English, preceded by an optional Cashbox Bell chime.
  */
 class HindiVoiceAnnouncer private constructor(context: Context) {
 
@@ -28,25 +30,32 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
     @Volatile
     private var isHindiAvailable = false
 
-    private val pendingQueue = mutableListOf<PendingUtterance>()
+    private val pendingQueue = mutableListOf<PendingAnnouncement>()
     private var activeFocusRequest: AudioFocusRequest? = null
 
-    private data class PendingUtterance(
-        val text: String,
-        val boostVolume: Boolean
+    private data class PendingAnnouncement(
+        val amount: Double,
+        val sender: String?,
+        val state: SoundboxUiState
     )
 
     init {
-        initTts()
+        initTts(preferGoogleEngine = true)
     }
 
     @Synchronized
-    private fun initTts() {
+    private fun initTts(preferGoogleEngine: Boolean) {
         if (tts != null) return
 
-        tts = TextToSpeech(appContext) { status ->
+        val listener = TextToSpeech.OnInitListener { status ->
             synchronized(this) {
                 if (status != TextToSpeech.SUCCESS) {
+                    if (preferGoogleEngine) {
+                        // Retry with system default TTS engine if Google TTS isn't installed
+                        tts = null
+                        initTts(preferGoogleEngine = false)
+                        return@synchronized
+                    }
                     isReady = false
                     pendingQueue.clear()
                     return@synchronized
@@ -58,12 +67,19 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
                 isHindiAvailable = hindiResult != TextToSpeech.LANG_MISSING_DATA &&
                     hindiResult != TextToSpeech.LANG_NOT_SUPPORTED
 
-                if (!isHindiAvailable) {
-                    // Fallback to Indian English if Hindi voice data is not downloaded yet
+                if (isHindiAvailable) {
+                    // Prefer an offline hi-IN voice when available
+                    val bestHindiVoice = engine.voices
+                        ?.filter { it.locale.language == "hi" && it.locale.country == "IN" }
+                        ?.sortedBy { it.isNetworkConnectionRequired }
+                        ?.firstOrNull()
+                    if (bestHindiVoice != null) {
+                        engine.voice = bestHindiVoice
+                    }
+                } else {
                     engine.setLanguage(Locale("en", "IN"))
                 }
 
-                engine.setSpeechRate(0.95f)
                 engine.setPitch(1.0f)
                 engine.setAudioAttributes(
                     AudioAttributes.Builder()
@@ -86,34 +102,31 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
                 isReady = true
                 val queued = pendingQueue.toList()
                 pendingQueue.clear()
-                queued.forEach { speakInternal(it.text, it.boostVolume) }
+                queued.forEach { announceInternal(it.amount, it.sender, it.state) }
             }
+        }
+
+        tts = if (preferGoogleEngine) {
+            TextToSpeech(appContext, listener, GOOGLE_TTS_ENGINE)
+        } else {
+            TextToSpeech(appContext, listener)
         }
     }
 
     fun isHindiVoiceInstalled(): Boolean = isHindiAvailable
 
-    fun announcePayment(amount: Double, sender: String?, boostVolume: Boolean) {
-        val text = buildHindiAnnouncement(amount, sender)
-        speak(text, boostVolume)
-    }
-
-    fun speakTest(boostVolume: Boolean) {
-        speak("500 रुपये प्राप्त हुए", boostVolume)
-    }
-
     @Synchronized
-    fun speak(text: String, boostVolume: Boolean) {
+    fun announcePayment(amount: Double, sender: String?, state: SoundboxUiState) {
         if (!isReady || tts == null) {
-            pendingQueue.add(PendingUtterance(text, boostVolume))
-            if (tts == null) initTts()
+            pendingQueue.add(PendingAnnouncement(amount, sender, state))
+            if (tts == null) initTts(preferGoogleEngine = true)
             return
         }
-        speakInternal(text, boostVolume)
+        announceInternal(amount, sender, state)
     }
 
-    private fun speakInternal(text: String, boostVolume: Boolean) {
-        if (boostVolume) {
+    private fun announceInternal(amount: Double, sender: String?, state: SoundboxUiState) {
+        if (state.isMaxVolumeEnabled) {
             val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             if (currentVol < maxVol) {
@@ -122,10 +135,38 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
         }
 
         requestFocus()
-        val params = Bundle().apply {
-            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+
+        val effectiveMode = resolveEffectiveMode(state.voiceMode, isHindiAvailable)
+        val spokenSender = if (state.isSpeakNameEnabled) sender else null
+        val text = buildAnnouncement(amount, spokenSender, effectiveMode)
+
+        val speakBlock = {
+            synchronized(this) {
+                val engine = tts
+                if (engine != null && isReady) {
+                    val targetLocale = if (effectiveMode == VoiceLanguageMode.HINGLISH ||
+                        effectiveMode == VoiceLanguageMode.ENGLISH
+                    ) {
+                        Locale("en", "IN")
+                    } else {
+                        Locale("hi", "IN")
+                    }
+                    engine.setLanguage(targetLocale)
+                    engine.setSpeechRate(state.voiceSpeed.rate)
+
+                    val params = Bundle().apply {
+                        putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+                    }
+                    engine.speak(text, TextToSpeech.QUEUE_ADD, params, UUID.randomUUID().toString())
+                }
+            }
         }
-        tts?.speak(text, TextToSpeech.QUEUE_ADD, params, UUID.randomUUID().toString())
+
+        if (state.isBellChimeEnabled) {
+            CashboxBellPlayer.playBellAndThen { speakBlock() }
+        } else {
+            speakBlock()
+        }
     }
 
     private fun requestFocus() {
@@ -149,6 +190,8 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
     }
 
     companion object {
+        private const val GOOGLE_TTS_ENGINE = "com.google.android.tts"
+
         @Volatile
         private var instance: HindiVoiceAnnouncer? = null
 
@@ -158,16 +201,48 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
             }
         }
 
+        fun resolveEffectiveMode(requested: VoiceLanguageMode, hindiInstalled: Boolean): VoiceLanguageMode {
+            return when (requested) {
+                VoiceLanguageMode.AUTO -> if (hindiInstalled) VoiceLanguageMode.HINDI else VoiceLanguageMode.HINGLISH
+                VoiceLanguageMode.HINDI -> if (hindiInstalled) VoiceLanguageMode.HINDI else VoiceLanguageMode.HINGLISH
+                VoiceLanguageMode.HINGLISH -> VoiceLanguageMode.HINGLISH
+                VoiceLanguageMode.ENGLISH -> VoiceLanguageMode.ENGLISH
+            }
+        }
+
         /**
-         * Formats amount and optional sender into natural Indian Hindi speech.
+         * Builds clear amount-first speech so numbers are never drowned out by sender names.
          */
-        fun buildHindiAnnouncement(amount: Double, sender: String?): String {
+        fun buildAnnouncement(
+            amount: Double,
+            sender: String?,
+            mode: VoiceLanguageMode
+        ): String {
             val amountStr = formatAmountForSpeech(amount)
             val cleanSender = sender?.trim()?.takeIf { it.isNotEmpty() }
-            return if (cleanSender != null) {
-                "$cleanSender से $amountStr रुपये प्राप्त हुए"
-            } else {
-                "$amountStr रुपये प्राप्त हुए"
+
+            return when (mode) {
+                VoiceLanguageMode.HINDI, VoiceLanguageMode.AUTO -> {
+                    if (cleanSender != null) {
+                        "$amountStr रुपये प्राप्त हुए, $cleanSender से"
+                    } else {
+                        "$amountStr रुपये प्राप्त हुए"
+                    }
+                }
+                VoiceLanguageMode.HINGLISH -> {
+                    if (cleanSender != null) {
+                        "$amountStr rupay prapt huey, $cleanSender say"
+                    } else {
+                        "$amountStr rupay prapt huey"
+                    }
+                }
+                VoiceLanguageMode.ENGLISH -> {
+                    if (cleanSender != null) {
+                        "$amountStr rupees received from $cleanSender"
+                    } else {
+                        "$amountStr rupees received"
+                    }
+                }
             }
         }
 

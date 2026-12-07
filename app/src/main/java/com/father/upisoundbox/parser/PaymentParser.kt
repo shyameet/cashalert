@@ -181,10 +181,27 @@ object PaymentParser {
     }
 
     private fun cleanSender(raw: String): String? {
-        val cleaned = raw
+        var cleaned = raw
             .replace(Regex("""^(google pay|gpay)\s*[-:]?\s*""", RegexOption.IGNORE_CASE), "")
             .trim()
+        if (cleaned.contains("@")) {
+            cleaned = cleaned.substringBefore("@")
+        }
+        cleaned = cleaned
+            .replace(Regex("""[._-]+"""), " ")
+            .trim()
             .trimEnd('.', ',', ':', '-')
-        return if (cleaned.length in 2..40) cleaned else null
+
+        val ignoredNames = setOf("upi", "imps", "neft", "rtgs", "refno", "bank", "account")
+        if (cleaned.length !in 2..40 || cleaned.lowercase() in ignoredNames) {
+            return null
+        }
+
+        // Convert ALL CAPS (e.g., "RAHUL SHARMA") to Title Case so TTS doesn't spell letters
+        return cleaned.split(Regex("""\s+"""))
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { word ->
+                word.lowercase().replaceFirstChar { it.titlecase() }
+            }
     }
 }

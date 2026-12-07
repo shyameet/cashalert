@@ -9,7 +9,7 @@ import com.father.upisoundbox.parser.PaymentParser
 import com.father.upisoundbox.voice.HindiVoiceAnnouncer
 
 /**
- * Listens for incoming Google Pay (GPay) notifications and announces credited payments in Hindi.
+ * Listens for incoming Google Pay (GPay) notifications and announces credited payments.
  */
 class PaymentNotificationListenerService : NotificationListenerService() {
 
@@ -39,7 +39,7 @@ class PaymentNotificationListenerService : NotificationListenerService() {
         HindiVoiceAnnouncer.getInstance(this).announcePayment(
             amount = parsed.amount,
             sender = parsed.sender,
-            boostVolume = state.isMaxVolumeEnabled
+            state = state
         )
     }
 }
