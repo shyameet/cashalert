@@ -34,8 +34,8 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
     private var activeFocusRequest: AudioFocusRequest? = null
 
     private data class PendingAnnouncement(
-        val amount: Double,
-        val sender: String?,
+        val text: String,
+        val effectiveMode: VoiceLanguageMode,
         val state: SoundboxUiState
     )
 
@@ -102,7 +102,7 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
                 isReady = true
                 val queued = pendingQueue.toList()
                 pendingQueue.clear()
-                queued.forEach { announceInternal(it.amount, it.sender, it.state) }
+                queued.forEach { speakNow(it.text, it.effectiveMode, it.state) }
             }
         }
 
@@ -117,15 +117,42 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
 
     @Synchronized
     fun announcePayment(amount: Double, sender: String?, state: SoundboxUiState) {
+        val effectiveMode = resolveEffectiveMode(state.voiceMode, isHindiAvailable)
+        val spokenSender = if (state.isSpeakNameEnabled) sender else null
+        val text = buildAnnouncement(amount, spokenSender, effectiveMode)
+        speakWithState(text, effectiveMode, state)
+    }
+
+    @Synchronized
+    fun announceTodayTotal(totalAmount: Double, state: SoundboxUiState) {
+        val effectiveMode = resolveEffectiveMode(state.voiceMode, isHindiAvailable)
+        val amtStr = formatAmountForSpeech(totalAmount)
+        val text = when (effectiveMode) {
+            VoiceLanguageMode.HINDI, VoiceLanguageMode.AUTO -> "आज की कुल कमाई $amtStr रुपये है"
+            VoiceLanguageMode.HINGLISH -> "Aaj ki kul kamai $amtStr rupay hai"
+            VoiceLanguageMode.ENGLISH -> "Today's total collection is $amtStr rupees"
+        }
+        speakWithState(text, effectiveMode, state)
+    }
+
+    private fun speakWithState(
+        text: String,
+        effectiveMode: VoiceLanguageMode,
+        state: SoundboxUiState
+    ) {
         if (!isReady || tts == null) {
-            pendingQueue.add(PendingAnnouncement(amount, sender, state))
+            pendingQueue.add(PendingAnnouncement(text, effectiveMode, state))
             if (tts == null) initTts(preferGoogleEngine = true)
             return
         }
-        announceInternal(amount, sender, state)
+        speakNow(text, effectiveMode, state)
     }
 
-    private fun announceInternal(amount: Double, sender: String?, state: SoundboxUiState) {
+    private fun speakNow(
+        text: String,
+        effectiveMode: VoiceLanguageMode,
+        state: SoundboxUiState
+    ) {
         if (state.isMaxVolumeEnabled) {
             val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -135,10 +162,6 @@ class HindiVoiceAnnouncer private constructor(context: Context) {
         }
 
         requestFocus()
-
-        val effectiveMode = resolveEffectiveMode(state.voiceMode, isHindiAvailable)
-        val spokenSender = if (state.isSpeakNameEnabled) sender else null
-        val text = buildAnnouncement(amount, spokenSender, effectiveMode)
 
         val speakBlock = {
             synchronized(this) {

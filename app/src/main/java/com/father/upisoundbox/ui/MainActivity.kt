@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,9 +72,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.father.upisoundbox.R
 import com.father.upisoundbox.data.PaymentRecord
 import com.father.upisoundbox.data.PaymentRepository
 import com.father.upisoundbox.data.PaymentSource
+import com.father.upisoundbox.data.UiLanguage
 import com.father.upisoundbox.data.VoiceLanguageMode
 import com.father.upisoundbox.data.VoiceSpeed
 import com.father.upisoundbox.service.PaymentNotificationListenerService
@@ -102,8 +107,10 @@ fun SoundboxHomeScreen() {
     val repository = remember { PaymentRepository.getInstance(context) }
     val announcer = remember { HindiVoiceAnnouncer.getInstance(context) }
     val state by repository.uiState.collectAsState()
+    val strings = remember(state.uiLanguage) { AppStrings.forLanguage(state.uiLanguage) }
 
     var showSettings by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
     var hasNotificationAccess by remember { mutableStateOf(isNotificationListenerEnabled(context)) }
     var hasSmsPermission by remember { mutableStateOf(hasSmsPermissions(context)) }
     var isBatteryUnrestricted by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
@@ -126,6 +133,30 @@ fun SoundboxHomeScreen() {
         hasSmsPermission = hasSmsPermissions(context)
     }
 
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text(strings.clearConfirmTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.clearConfirmBody) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        repository.clearHistory()
+                        showClearConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                ) {
+                    Text(strings.confirmClear)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
+
     Scaffold(
         containerColor = Color(0xFFF3F5F8)
     ) { padding ->
@@ -136,25 +167,41 @@ fun SoundboxHomeScreen() {
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Top Bar: App Name + Settings Toggle
+            // Top Bar: Logo + App Name + Settings Toggle
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "कैश अलर्ट",
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF1A237E)
-                        )
-                        Text(
-                            text = "साउंडबॉक्स • GPay + बैंक SMS",
-                            fontSize = 13.sp,
-                            color = Color(0xFF5C6BC0)
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF166534)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                                contentDescription = strings.appTitle,
+                                modifier = Modifier.size(44.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = strings.appTitle,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF1A237E)
+                            )
+                            Text(
+                                text = strings.appSubtitle,
+                                fontSize = 12.sp,
+                                color = Color(0xFF5C6BC0)
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = { showSettings = !showSettings },
@@ -162,12 +209,12 @@ fun SoundboxHomeScreen() {
                     ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
-                            contentDescription = "सेटिंग्स",
+                            contentDescription = strings.settings,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (showSettings) "बंद करें" else "सेटिंग्स",
+                            text = if (showSettings) strings.close else strings.settings,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -179,9 +226,9 @@ fun SoundboxHomeScreen() {
             if (!hasNotificationAccess) {
                 item {
                     SetupWarningCard(
-                        title = "1. GPay नोटिफिकेशन अनुमति जरूरी है",
-                        description = "पेमेंट की आवाज़ सुनने के लिए 'कैश अलर्ट' को नोटिफिकेशन पढ़ने की अनुमति दें।",
-                        buttonLabel = "अनुमति दें (Settings)",
+                        title = strings.notifTitle,
+                        description = strings.notifDesc,
+                        buttonLabel = strings.notifBtn,
                         onClick = {
                             context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         }
@@ -192,9 +239,9 @@ fun SoundboxHomeScreen() {
             if (!hasSmsPermission) {
                 item {
                     SetupWarningCard(
-                        title = "2. बैंक SMS बैकअप अनुमति",
-                        description = "अगर GPay नोटिफिकेशन देर से आए, तो बैंक SMS से तुरंत आवाज़ बोलेगी।",
-                        buttonLabel = "SMS अनुमति दें",
+                        title = strings.smsTitle,
+                        description = strings.smsDesc,
+                        buttonLabel = strings.smsBtn,
                         onClick = {
                             smsPermissionLauncher.launch(
                                 arrayOf(
@@ -210,9 +257,9 @@ fun SoundboxHomeScreen() {
             if (!isBatteryUnrestricted) {
                 item {
                     SetupWarningCard(
-                        title = "3. बैकग्राउंड में चालू रखने के लिए",
-                        description = "फ़ोन लॉक होने पर भी आवाज़ आती रहे, इसके लिए बैटरी बचत बंद करें।",
-                        buttonLabel = "बैटरी सेटिंग खोलें",
+                        title = strings.batteryTitle,
+                        description = strings.batteryDesc,
+                        buttonLabel = strings.batteryBtn,
                         onClick = {
                             val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                                 data = Uri.parse("package:${context.packageName}")
@@ -223,7 +270,7 @@ fun SoundboxHomeScreen() {
                 }
             }
 
-            // Collapsible Settings Panel (includes Language Switch & Test Buttons)
+            // Collapsible Settings Panel
             item {
                 AnimatedVisibility(visible = showSettings) {
                     Card(
@@ -237,45 +284,78 @@ fun SoundboxHomeScreen() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "आवाज़ और साउंडबॉक्स सेटिंग्स",
+                                text = strings.settingsTitle,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF1A237E)
                             )
 
+                            // App UI Text Language Switch (English / Hindi)
+                            Text(
+                                text = strings.uiLanguageLabel,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF333333)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                UiLanguage.entries.forEach { lang ->
+                                    val selected = state.uiLanguage == lang
+                                    Button(
+                                        onClick = { repository.setUiLanguage(lang) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (selected) Color(0xFF1A237E) else Color(0xFFE8ECF2),
+                                            contentColor = if (selected) Color.White else Color(0xFF222222)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = lang.label,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider()
+
                             SettingToggleRow(
-                                title = "शुरुआती घंटी (Bell Chime)",
-                                subtitle = "आवाज़ से पहले साउंडबॉक्स की घंटी बजे",
+                                title = strings.bellTitle,
+                                subtitle = strings.bellSubtitle,
                                 checked = state.isBellChimeEnabled,
                                 onCheckedChange = { repository.setBellChimeEnabled(it) }
                             )
 
                             SettingToggleRow(
-                                title = "ग्राहक का नाम बोलें",
-                                subtitle = "बंद रखने पर सिर्फ रुपये की आवाज़ बोलेगी",
+                                title = strings.speakNameTitle,
+                                subtitle = strings.speakNameSubtitle,
                                 checked = state.isSpeakNameEnabled,
                                 onCheckedChange = { repository.setSpeakNameEnabled(it) }
                             )
 
                             SettingToggleRow(
-                                title = "बैंक SMS बैकअप",
-                                subtitle = "बैंक के क्रेडिट SMS से भी आवाज़ बोले",
+                                title = strings.smsBackupTitle,
+                                subtitle = strings.smsBackupSubtitle,
                                 checked = state.isSmsBackupEnabled,
                                 onCheckedChange = { repository.setSmsBackupEnabled(it) }
                             )
 
                             SettingToggleRow(
-                                title = "पूरी तेज़ आवाज़ (Max Volume)",
-                                subtitle = "पेमेंट आने पर आवाज़ अपने आप तेज़ हो",
+                                title = strings.maxVolumeTitle,
+                                subtitle = strings.maxVolumeSubtitle,
                                 checked = state.isMaxVolumeEnabled,
                                 onCheckedChange = { repository.setMaxVolumeEnabled(it) }
                             )
 
                             HorizontalDivider()
 
-                            // Language Switch (Hindi / Hinglish / English)
+                            // Voice Language Switch (Hindi / Hinglish / English)
                             Text(
-                                text = "आवाज़ की भाषा (Hindi / English)",
+                                text = strings.voiceLanguageLabel,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF333333)
@@ -311,7 +391,7 @@ fun SoundboxHomeScreen() {
 
                             // Speed Switch
                             Text(
-                                text = "आवाज़ की गति (Speed)",
+                                text = strings.voiceSpeedLabel,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF333333)
@@ -332,7 +412,7 @@ fun SoundboxHomeScreen() {
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(
-                                            text = speed.label,
+                                            text = strings.speedLabel(speed),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -347,7 +427,7 @@ fun SoundboxHomeScreen() {
                                     }
                                 ) {
                                     Text(
-                                        text = "Google हिंदी आवाज़ डाउनलोड करने के लिए यहाँ दबाएं",
+                                        text = strings.downloadHindiVoice,
                                         fontSize = 13.sp,
                                         color = Color(0xFF1565C0)
                                     )
@@ -396,17 +476,13 @@ fun SoundboxHomeScreen() {
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = if (state.isSoundboxEnabled) "साउंडबॉक्स चालू है" else "साउंडबॉक्स बंद है",
+                                        text = if (state.isSoundboxEnabled) strings.soundboxActive else strings.soundboxPaused,
                                         fontSize = 21.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
                                     )
                                     Text(
-                                        text = if (state.isSoundboxEnabled) {
-                                            "पेमेंट आने पर तुरंत आवाज़ बोलेगी"
-                                        } else {
-                                            "आवाज़ बंद है - चालू करने के लिए दबाएं"
-                                        },
+                                        text = if (state.isSoundboxEnabled) strings.activeSubtitle else strings.pausedSubtitle,
                                         fontSize = 13.sp,
                                         color = Color.White.copy(alpha = 0.9f)
                                     )
@@ -434,7 +510,7 @@ fun SoundboxHomeScreen() {
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "आखिरी पेमेंट",
+                                        text = strings.lastPayment,
                                         fontSize = 12.sp,
                                         color = Color.White.copy(alpha = 0.85f)
                                     )
@@ -445,7 +521,7 @@ fun SoundboxHomeScreen() {
                                         color = Color.White
                                     )
                                     Text(
-                                        text = lastPayment.sender?.let { "$it से" } ?: lastPayment.source.labelHindi,
+                                        text = lastPayment.sender ?: sourceLabel(lastPayment.source, state.uiLanguage),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = Color.White.copy(alpha = 0.95f)
@@ -471,7 +547,7 @@ fun SoundboxHomeScreen() {
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("फिर सुनें", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(strings.replay, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -479,7 +555,7 @@ fun SoundboxHomeScreen() {
                 }
             }
 
-            // Today's Summary Card
+            // Today's Summary Card (with Speak Total button)
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -494,9 +570,9 @@ fun SoundboxHomeScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "आज की कुल कमाई",
+                                text = strings.todayTotal,
                                 fontSize = 15.sp,
                                 color = Color(0xFF555555)
                             )
@@ -507,19 +583,24 @@ fun SoundboxHomeScreen() {
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color(0xFF111111)
                             )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "${state.todayCount} पेमेंट",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1B8E3E)
-                            )
-                            Text(
-                                text = "आज के लेन-देन",
+                                text = "${state.todayCount} ${strings.paymentsCountSuffix} • ${strings.todayTransactions}",
                                 fontSize = 12.sp,
-                                color = Color(0xFF666666)
+                                color = Color(0xFF1B8E3E),
+                                fontWeight = FontWeight.Medium
                             )
+                        }
+                        OutlinedButton(
+                            onClick = { announcer.announceTodayTotal(state.todayTotal, state) },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.VolumeUp,
+                                contentDescription = strings.speakTotal,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(strings.speakTotal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -533,14 +614,14 @@ fun SoundboxHomeScreen() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "हाल के पेमेंट",
+                        text = strings.recentPayments,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF222222)
                     )
                     if (state.recentPayments.isNotEmpty()) {
-                        TextButton(onClick = { repository.clearHistory() }) {
-                            Text("साफ़ करें", color = Color(0xFFD32F2F))
+                        TextButton(onClick = { showClearConfirm = true }) {
+                            Text(strings.clear, color = Color(0xFFD32F2F))
                         }
                     }
                 }
@@ -568,7 +649,7 @@ fun SoundboxHomeScreen() {
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "अभी तक कोई पेमेंट नहीं आया है। पेमेंट आने पर यहाँ दिखेगा और आवाज़ बोलेगी।",
+                                text = strings.emptyPayments,
                                 fontSize = 15.sp,
                                 color = Color(0xFF555555)
                             )
@@ -577,7 +658,7 @@ fun SoundboxHomeScreen() {
                 }
             } else {
                 items(state.recentPayments, key = { it.id }) { payment ->
-                    PaymentHistoryItem(payment)
+                    PaymentHistoryItem(payment, state.uiLanguage, strings)
                 }
             }
         }
@@ -659,7 +740,11 @@ private fun SettingToggleRow(
 }
 
 @Composable
-private fun PaymentHistoryItem(record: PaymentRecord) {
+private fun PaymentHistoryItem(
+    record: PaymentRecord,
+    uiLanguage: UiLanguage,
+    strings: AppStrings
+) {
     val timeText = remember(record.timestampMillis) {
         SimpleDateFormat("hh:mm a", Locale("en", "IN")).format(Date(record.timestampMillis))
     }
@@ -677,7 +762,7 @@ private fun PaymentHistoryItem(record: PaymentRecord) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = record.sender ?: "UPI पेमेंट",
+                    text = record.sender ?: strings.upiPaymentFallback,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF111111)
@@ -697,7 +782,7 @@ private fun PaymentHistoryItem(record: PaymentRecord) {
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = record.source.labelHindi,
+                            text = sourceLabel(record.source, uiLanguage),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color(0xFF1A237E)
@@ -718,6 +803,13 @@ private fun PaymentHistoryItem(record: PaymentRecord) {
                 color = Color(0xFF1B8E3E)
             )
         }
+    }
+}
+
+private fun sourceLabel(source: PaymentSource, uiLanguage: UiLanguage): String {
+    return when (source) {
+        PaymentSource.GPAY -> "GPay"
+        PaymentSource.BANK_SMS -> if (uiLanguage == UiLanguage.HINDI) "बैंक SMS" else "Bank SMS"
     }
 }
 

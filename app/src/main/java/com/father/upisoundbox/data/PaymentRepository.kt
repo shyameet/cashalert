@@ -65,6 +65,12 @@ class PaymentRepository private constructor(context: Context) {
     }
 
     @Synchronized
+    fun setUiLanguage(language: UiLanguage) {
+        prefs.edit().putString(KEY_UI_LANGUAGE, language.name).apply()
+        refresh()
+    }
+
+    @Synchronized
     fun recordPayment(payment: ParsedPayment, nowMillis: Long = System.currentTimeMillis()) {
         val todayKey = currentDateKey(nowMillis)
         val savedDate = prefs.getString(KEY_TOTAL_DATE, null)
@@ -143,12 +149,17 @@ class PaymentRepository private constructor(context: Context) {
         val voiceSpeed = runCatching { VoiceSpeed.valueOf(voiceSpeedName ?: "") }
             .getOrDefault(VoiceSpeed.NORMAL)
 
+        val uiLangName = prefs.getString(KEY_UI_LANGUAGE, UiLanguage.ENGLISH.name)
+        val uiLanguage = runCatching { UiLanguage.valueOf(uiLangName ?: "") }
+            .getOrDefault(UiLanguage.ENGLISH)
+
         return SoundboxUiState(
             isSoundboxEnabled = prefs.getBoolean(KEY_SOUNDBOX_ENABLED, true),
             isSmsBackupEnabled = prefs.getBoolean(KEY_SMS_BACKUP_ENABLED, true),
             isMaxVolumeEnabled = prefs.getBoolean(KEY_MAX_VOLUME_ENABLED, true),
             isBellChimeEnabled = prefs.getBoolean(KEY_BELL_CHIME_ENABLED, true),
             isSpeakNameEnabled = prefs.getBoolean(KEY_SPEAK_NAME_ENABLED, true),
+            uiLanguage = uiLanguage,
             voiceMode = voiceMode,
             voiceSpeed = voiceSpeed,
             todayTotal = todayTotal,
@@ -212,6 +223,7 @@ class PaymentRepository private constructor(context: Context) {
         private const val KEY_SPEAK_NAME_ENABLED = "speak_name_enabled"
         private const val KEY_VOICE_MODE = "voice_mode"
         private const val KEY_VOICE_SPEED = "voice_speed"
+        private const val KEY_UI_LANGUAGE = "ui_language"
         private const val KEY_TOTAL_DATE = "today_total_date"
         private const val KEY_TODAY_TOTAL = "today_total"
         private const val KEY_TODAY_COUNT = "today_count"

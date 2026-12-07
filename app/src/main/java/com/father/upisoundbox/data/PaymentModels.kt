@@ -9,11 +9,19 @@ enum class PaymentSource(val labelHindi: String) {
 }
 
 /**
+ * UI display language (English or Hindi).
+ */
+enum class UiLanguage(val label: String) {
+    ENGLISH("English"),
+    HINDI("हिंदी")
+}
+
+/**
  * Voice announcement language mode.
  */
 enum class VoiceLanguageMode(val label: String) {
-    AUTO("हिंदी (Auto)"),
-    HINDI("हिंदी"),
+    AUTO("Hindi (Auto)"),
+    HINDI("Hindi"),
     HINGLISH("Hinglish"),
     ENGLISH("English (IN)")
 }
@@ -57,6 +65,7 @@ data class SoundboxUiState(
     val isMaxVolumeEnabled: Boolean = true,
     val isBellChimeEnabled: Boolean = true,
     val isSpeakNameEnabled: Boolean = true,
+    val uiLanguage: UiLanguage = UiLanguage.ENGLISH,
     val voiceMode: VoiceLanguageMode = VoiceLanguageMode.AUTO,
     val voiceSpeed: VoiceSpeed = VoiceSpeed.NORMAL,
     val todayTotal: Double = 0.0,
