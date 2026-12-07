@@ -110,7 +110,6 @@ fun SoundboxHomeScreen() {
     val strings = remember(state.uiLanguage) { AppStrings.forLanguage(state.uiLanguage) }
 
     var showSettings by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
     var hasNotificationAccess by remember { mutableStateOf(isNotificationListenerEnabled(context)) }
     var hasSmsPermission by remember { mutableStateOf(hasSmsPermissions(context)) }
     var isBatteryUnrestricted by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
@@ -131,30 +130,6 @@ fun SoundboxHomeScreen() {
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
         hasSmsPermission = hasSmsPermissions(context)
-    }
-
-    if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text(strings.clearConfirmTitle, fontWeight = FontWeight.Bold) },
-            text = { Text(strings.clearConfirmBody) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        repository.clearHistory()
-                        showClearConfirm = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
-                ) {
-                    Text(strings.confirmClear)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) {
-                    Text(strings.cancel)
-                }
-            }
-        )
     }
 
     Scaffold(
@@ -342,6 +317,13 @@ fun SoundboxHomeScreen() {
                                 subtitle = strings.smsBackupSubtitle,
                                 checked = state.isSmsBackupEnabled,
                                 onCheckedChange = { repository.setSmsBackupEnabled(it) }
+                            )
+
+                            SettingToggleRow(
+                                title = strings.otherUpiTitle,
+                                subtitle = strings.otherUpiSubtitle,
+                                checked = state.isOtherUpiAppsEnabled,
+                                onCheckedChange = { repository.setOtherUpiAppsEnabled(it) }
                             )
 
                             SettingToggleRow(
@@ -608,23 +590,12 @@ fun SoundboxHomeScreen() {
 
             // Recent Payments Header
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.recentPayments,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF222222)
-                    )
-                    if (state.recentPayments.isNotEmpty()) {
-                        TextButton(onClick = { showClearConfirm = true }) {
-                            Text(strings.clear, color = Color(0xFFD32F2F))
-                        }
-                    }
-                }
+                Text(
+                    text = strings.recentPayments,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF222222)
+                )
             }
 
             if (state.recentPayments.isEmpty()) {
@@ -809,6 +780,7 @@ private fun PaymentHistoryItem(
 private fun sourceLabel(source: PaymentSource, uiLanguage: UiLanguage): String {
     return when (source) {
         PaymentSource.GPAY -> "GPay"
+        PaymentSource.OTHER_UPI -> "PhonePe / Paytm"
         PaymentSource.BANK_SMS -> if (uiLanguage == UiLanguage.HINDI) "बैंक SMS" else "Bank SMS"
     }
 }

@@ -5,6 +5,7 @@ package com.father.upisoundbox.data
  */
 enum class PaymentSource(val labelHindi: String) {
     GPAY("GPay"),
+    OTHER_UPI("PhonePe / Paytm"),
     BANK_SMS("बैंक SMS")
 }
 
@@ -62,6 +63,7 @@ data class PaymentRecord(
 data class SoundboxUiState(
     val isSoundboxEnabled: Boolean = true,
     val isSmsBackupEnabled: Boolean = true,
+    val isOtherUpiAppsEnabled: Boolean = false,
     val isMaxVolumeEnabled: Boolean = true,
     val isBellChimeEnabled: Boolean = true,
     val isSpeakNameEnabled: Boolean = true,

@@ -11,6 +11,13 @@ object PaymentParser {
 
     const val GPAY_PACKAGE_NAME = "com.google.android.apps.nbu.paisa.user"
 
+    val OTHER_UPI_PACKAGES = setOf(
+        "com.phonepe.app",
+        "net.one97.paytm",
+        "in.org.npci.upiapp",
+        "in.amazon.mShop.android.shopping"
+    )
+
     private val GPAY_IGNORE_KEYWORDS = listOf(
         "you paid",
         "paid to",
@@ -78,9 +85,14 @@ object PaymentParser {
     )
 
     /**
-     * Parses a Google Pay notification title + text. Returns null if it is not an incoming credit.
+     * Parses a Google Pay or other UPI app (PhonePe/Paytm/BHIM) notification.
+     * Returns null if it is not an incoming credit.
      */
-    fun parseGpayNotification(title: String?, text: String?): ParsedPayment? {
+    fun parseGpayNotification(
+        title: String?,
+        text: String?,
+        source: PaymentSource = PaymentSource.GPAY
+    ): ParsedPayment? {
         val cleanTitle = title?.trim().orEmpty()
         val cleanText = text?.trim().orEmpty()
         val combined = listOf(cleanTitle, cleanText)
@@ -98,19 +110,19 @@ object PaymentParser {
         // Try title first, then text, then combined to avoid prefixing "Google Pay" as sender name.
         val candidates = listOf(cleanTitle, cleanText, combined).filter { it.isNotEmpty() }
         for (candidate in candidates) {
-            parseGpayCandidate(candidate)?.let { return it }
+            parseGpayCandidate(candidate, source)?.let { return it }
         }
         return null
     }
 
-    private fun parseGpayCandidate(candidate: String): ParsedPayment? {
+    private fun parseGpayCandidate(candidate: String, source: PaymentSource): ParsedPayment? {
         // Pattern 0 & 3: "<sender> paid you ₹<amount>" / "<sender> ने आपको ₹<amount>"
         for (idx in listOf(0, 3)) {
             val match = GPAY_CREDIT_PATTERNS[idx].find(candidate)
             if (match != null) {
                 val sender = cleanSender(match.groupValues[1])
                 val amount = parseAmount(match.groupValues[2]) ?: continue
-                return ParsedPayment(amount, sender, PaymentSource.GPAY, candidate)
+                return ParsedPayment(amount, sender, source, candidate)
             }
         }
 
@@ -120,7 +132,7 @@ object PaymentParser {
             if (match != null) {
                 val amount = parseAmount(match.groupValues[1]) ?: continue
                 val sender = cleanSender(match.groupValues[2])
-                return ParsedPayment(amount, sender, PaymentSource.GPAY, candidate)
+                return ParsedPayment(amount, sender, source, candidate)
             }
         }
 
@@ -129,7 +141,7 @@ object PaymentParser {
             val match = GPAY_CREDIT_PATTERNS[idx].find(candidate)
             if (match != null) {
                 val amount = parseAmount(match.groupValues[1]) ?: continue
-                return ParsedPayment(amount, null, PaymentSource.GPAY, candidate)
+                return ParsedPayment(amount, null, source, candidate)
             }
         }
 

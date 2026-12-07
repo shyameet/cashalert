@@ -35,6 +35,12 @@ class PaymentRepository private constructor(context: Context) {
     }
 
     @Synchronized
+    fun setOtherUpiAppsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_OTHER_UPI_ENABLED, enabled).apply()
+        refresh()
+    }
+
+    @Synchronized
     fun setMaxVolumeEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_MAX_VOLUME_ENABLED, enabled).apply()
         refresh()
@@ -156,6 +162,7 @@ class PaymentRepository private constructor(context: Context) {
         return SoundboxUiState(
             isSoundboxEnabled = prefs.getBoolean(KEY_SOUNDBOX_ENABLED, true),
             isSmsBackupEnabled = prefs.getBoolean(KEY_SMS_BACKUP_ENABLED, true),
+            isOtherUpiAppsEnabled = prefs.getBoolean(KEY_OTHER_UPI_ENABLED, false),
             isMaxVolumeEnabled = prefs.getBoolean(KEY_MAX_VOLUME_ENABLED, true),
             isBellChimeEnabled = prefs.getBoolean(KEY_BELL_CHIME_ENABLED, true),
             isSpeakNameEnabled = prefs.getBoolean(KEY_SPEAK_NAME_ENABLED, true),
@@ -218,6 +225,7 @@ class PaymentRepository private constructor(context: Context) {
         private const val PREFS_NAME = "upi_soundbox_prefs"
         private const val KEY_SOUNDBOX_ENABLED = "soundbox_enabled"
         private const val KEY_SMS_BACKUP_ENABLED = "sms_backup_enabled"
+        private const val KEY_OTHER_UPI_ENABLED = "other_upi_enabled"
         private const val KEY_MAX_VOLUME_ENABLED = "max_volume_enabled"
         private const val KEY_BELL_CHIME_ENABLED = "bell_chime_enabled"
         private const val KEY_SPEAK_NAME_ENABLED = "speak_name_enabled"
